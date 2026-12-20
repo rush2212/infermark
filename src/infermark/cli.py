@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 from typing import Any
@@ -43,6 +44,11 @@ def _build_cli() -> Any:
     @click.option("--warmup", default=3, type=int, help="Warmup requests before benchmarking.")
     @click.option("--timeout", default=120.0, type=float, help="Request timeout in seconds.")
     @click.option("--api-key", default="", help="API key (or set via OPENAI_API_KEY env).")
+    @click.option(
+        "--extra-body",
+        default=None,
+        help='Additional JSON fields for the provider, e.g. \'{"temperature": 0}\'.',
+    )
     @click.option("-o", "--output", default=None, help="Save JSON report to file.")
     @click.option("--markdown", default=None, help="Save Markdown report to file.")
     def run(
@@ -56,11 +62,22 @@ def _build_cli() -> Any:
         warmup: int,
         timeout: float,
         api_key: str,
+        extra_body: str | None,
         output: str | None,
         markdown: str | None,
     ) -> None:
         """Run a benchmark against an endpoint."""
         levels = [int(x.strip()) for x in concurrency.split(",")]
+        if extra_body:
+            try:
+                parsed_extra_body = json.loads(extra_body)
+            except json.JSONDecodeError as exc:
+                raise click.BadParameter(f"must be valid JSON: {exc.msg}", param_hint="--extra-body") from exc
+            if not isinstance(parsed_extra_body, dict):
+                raise click.BadParameter("must decode to a JSON object", param_hint="--extra-body")
+        else:
+            parsed_extra_body = {}
+
         config = BenchmarkConfig(
             url=url,
             model=model,
@@ -72,6 +89,7 @@ def _build_cli() -> Any:
             mode=BenchmarkMode(mode),
             warmup=warmup,
             api_key=api_key,
+            extra_body=parsed_extra_body,
         )
 
         def on_progress(level: int, result) -> None:  # type: ignore[no-untyped-def]
@@ -87,6 +105,8 @@ def _build_cli() -> Any:
         click.echo(f"Benchmarking {url}")
         click.echo(f"  model={model}  requests={requests}  levels={levels}")
         click.echo(f"  mode={mode}  max_tokens={max_tokens}  warmup={warmup}")
+        if parsed_extra_body:
+            click.echo(f"  provider options={json.dumps(parsed_extra_body, sort_keys=True)}")
         click.echo("")
 
         report = run_benchmark(config, on_progress=on_progress)

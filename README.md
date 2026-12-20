@@ -51,6 +51,9 @@ infermark run http://localhost:8000/v1 -c 1,4,8,16,32,64 -n 100
 # Save results as JSON
 infermark run http://localhost:8000/v1 -o results.json
 
+# Pass provider-specific options without changing infermark's API
+infermark run http://localhost:8000/v1 --extra-body '{"temperature": 0, "top_p": 0.9}'
+
 # Compare multiple endpoints
 infermark compare vllm.json tgi.json ollama.json
 ```

@@ -150,6 +150,7 @@ async def run_benchmark_async(
             "n_requests": config.n_requests,
             "mode": config.mode.value,
             "warmup": config.warmup,
+            "extra_body": config.extra_body,
         },
     )
 
