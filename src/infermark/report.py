@@ -21,6 +21,13 @@ def _fmt_tps(tps: float) -> str:
     return f"{tps:.1f}"
 
 
+def _success_rate(report: BenchmarkReport) -> float:
+    """Return the percentage of requests that completed successfully."""
+    total = sum(result.n_requests for result in report.results)
+    successful = sum(result.n_success for result in report.results)
+    return successful / total * 100 if total else 0.0
+
+
 def _stats_row(label: str, stats: LatencyStats | None) -> dict[str, str]:
     if stats is None:
         return {label: "N/A"}
@@ -62,6 +69,7 @@ def format_report_text(report: BenchmarkReport) -> str:
     lines.append(f"Peak throughput: {best.tokens_per_second:.1f} tok/s at concurrency {best.concurrency}")
     low = report.lowest_latency()
     lines.append(f"Lowest P50 latency: {_fmt_ms(low.latency.p50)} ms at concurrency {low.concurrency}")
+    lines.append(f"Request success rate: {_success_rate(report):.1f}%")
 
     return "\n".join(lines)
 
@@ -114,8 +122,16 @@ def format_report_rich(report: BenchmarkReport) -> str:
 
     best = report.best_throughput()
     low = report.lowest_latency()
-    console.print(f"\n[bold green]Peak throughput:[/bold green] {best.tokens_per_second:.1f} tok/s at concurrency {best.concurrency}")
-    console.print(f"[bold blue]Lowest P50 latency:[/bold blue] {_fmt_ms(low.latency.p50)} ms at concurrency {low.concurrency}")
+    from rich.panel import Panel
+
+    summary = (
+        f"[green]Peak throughput[/green]  {best.tokens_per_second:.1f} tok/s  "
+        f"([bold]concurrency {best.concurrency}[/bold])\n"
+        f"[blue]Lowest P50 latency[/blue]  {_fmt_ms(low.latency.p50)} ms  "
+        f"([bold]concurrency {low.concurrency}[/bold])\n"
+        f"[yellow]Request success rate[/yellow]  {_success_rate(report):.1f}%"
+    )
+    console.print(Panel(summary, title="Run summary", border_style="cyan", expand=False))
 
     return console.export_text()
 
@@ -176,6 +192,18 @@ def format_markdown(report: BenchmarkReport) -> str:
     lines.append(f"- **URL:** {report.url}")
     lines.append(f"- **Model:** {report.model}")
     lines.append(f"- **Time:** {report.timestamp}")
+    lines.append("")
+    best = report.best_throughput()
+    low = report.lowest_latency()
+    lines.append("## Run summary")
+    lines.append("")
+    lines.append(
+        f"Peak throughput: **{best.tokens_per_second:.1f} tok/s** at concurrency **{best.concurrency}**  "
+    )
+    lines.append(
+        f"Lowest P50 latency: **{_fmt_ms(low.latency.p50)} ms** at concurrency **{low.concurrency}**  "
+    )
+    lines.append(f"Request success rate: **{_success_rate(report):.1f}%**")
     lines.append("")
     lines.append("| Conc | Reqs | OK | Err | RPS | Tok/s | P50 (ms) | P95 (ms) | P99 (ms) | TTFT P50 | ITL P50 |")
     lines.append("|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
